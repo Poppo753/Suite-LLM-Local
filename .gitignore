@@ -1,0 +1,23 @@
+# Local state and secrets
+*.env
+.env.*
+*token*
+*secret*
+*credential*
+*.key
+*.pem
+*.sqlite*
+*.db
+*.log
+*.bak
+*.backup*
+__pycache__/
+node_modules/
+.venv/
+venv/
+models/
+checkpoints/
+cache/
+*.gguf
+*.safetensors
+*.zip

@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "comment": "Single source of truth for Jev routing. Shared by router/*.py and gateway auto path.",
+  "fleet": {
+    "qwen-4b-utility": {
+      "ctx": 200000, "maxTokens": 2048,
+      "startup_s": 7.222, "warm_ttft_s": 0.118, "gen_tps": 50,
+      "vram_mib": 10516, "tier": 0,
+      "blurb": "utility, trivial tasks, direct mode, TS/JSON/instructions"
+    },
+    "qwen-9b-fast": {
+      "ctx": 100000, "maxTokens": 4096,
+      "startup_s": 7.039, "warm_ttft_s": 0.12, "gen_tps": 75,
+      "vram_mib": 10442, "tier": 1,
+      "blurb": "fast smart, standard tasks, medium reasoning"
+    },
+    "qwen-27b-heavy": {
+      "ctx": 65536, "maxTokens": 8192,
+      "startup_s": 5.158, "warm_ttft_s": 0.121, "gen_tps": 55,
+      "vram_mib": 11600, "tier": 2,
+      "blurb": "complex coding up to 32k (64k degraded), strong quality"
+    },
+    "qwen-35b-agent": {
+      "ctx": 131072, "maxTokens": 4096,
+      "startup_s": 10.375, "warm_ttft_s": 0.153, "gen_tps": 8.5,
+      "vram_mib": 10830, "tier": 3, "cpu_offload": true,
+      "blurb": "expert tasks, think mode (math/planning), slow 22s-class switch"
+    }
+  },
+  "order": ["qwen-4b-utility", "qwen-9b-fast", "qwen-27b-heavy", "qwen-35b-agent"],
+  "vision_order": ["minicpm-v", "qwen-omni"],
+  "vision_fleet": {
+    "minicpm-v": {
+      "ctx": 32768, "maxTokens": 2048,
+      "startup_s": 6.5, "warm_ttft_s": 0.1, "gen_tps": 60,
+      "vram_mib": 3419, "tier": 0,
+      "blurb": "fast photo description, low VRAM, simple/routine vision"
+    },
+    "qwen-omni": {
+      "ctx": 16384, "maxTokens": 2048,
+      "startup_s": 20.0, "warm_ttft_s": 1.0, "gen_tps": 12,
+      "vram_mib": 7993, "tier": 1, "cpu_offload": true,
+      "blurb": "detailed important vision analysis, slow, heavy offload"
+    }
+  },
+  "questions_vision": {
+    "which_vision": {"type": "choice", "instructions": "Which vision model should analyze this image?",
+      "criteria": {
+        "minicpm-v": "fast, simple or routine photo description, low importance",
+        "qwen-omni": "important, detailed analysis where quality matters"}},
+    "task_complexity": {"type": "score", "instructions": "How complex is this vision task?",
+      "criteria": ["Trivial", "Standard", "Complex", "Expert"]},
+    "risk_of_wrong_answer": {"type": "score", "instructions": "What is the risk if the analysis is wrong?",
+      "criteria": ["Low", "Medium", "High"]},
+    "should_switch": {"type": "noul", "instructions": "Given the currently loaded model and switch cost, is it worth switching to the vision model?"}
+  },
+  "questions_entry": {
+    "which_model": {"type": "choice", "instructions": "Which model should handle this task?",
+      "criteria": {
+        "qwen-4b-utility": "trivial, utility, direct answers, summaries, titles",
+        "qwen-9b-fast": "standard tasks, medium reasoning, fast turnaround",
+        "qwen-27b-heavy": "complex coding and debugging, high quality code",
+        "qwen-35b-agent": "expert tasks needing deep reasoning, math, planning"}},
+    "task_complexity": {"type": "score", "instructions": "How complex is the task?",
+      "criteria": ["Trivial", "Standard", "Complex", "Expert"]},
+    "needs_deep_reasoning": {"type": "noul", "instructions": "Does it need deep step-by-step reasoning or think mode?"},
+    "needs_web": {"type": "noul", "instructions": "Does it need web search or fetching URLs?"},
+    "needs_code_execution": {"type": "noul", "instructions": "Does it need running shell commands or code?"},
+    "needs_large_context": {"type": "score", "instructions": "How much context does the task need?",
+      "criteria": ["Small", "Medium", "Large", "Huge"]},
+    "needs_high_quality": {"type": "noul", "instructions": "Does it need the highest answer quality?"},
+    "risk_of_wrong_answer": {"type": "score", "instructions": "What is the risk if the answer is wrong?",
+      "criteria": ["Low", "Medium", "High"]}
+  },
+  "questions_reroute_extra": {
+    "should_switch": {"type": "noul", "instructions": "Given the currently loaded model and switch cost, is it worth switching to another model?"}
+  },
+  "tool_groups": ["read", "edit", "bash", "web", "test"],
+  "tool_questions": {
+    "read": "Does it need reading files?",
+    "edit": "Does it need editing or writing files?",
+    "bash": "Does it need shell commands?",
+    "web": "Does it need web search or URL fetch?",
+    "test": "Does it need running tests or benchmarks?"
+  },
+  "thresholds": {
+    "min_top_prob": 0.55,
+    "tool_noul": 0.5,
+    "cooldown_s": 30,
+    "jev_timeout_ms": 2000,
+    "risk_high_score": 1.5
+  },
+  "fallback": {
+    "utility_re": "(riassumi|traduci|riformatta|elenca|estrai|brevissim|salut|titolo)",
+    "heavy_re": "(analisi approfondita|ragionamento complesso|architettura|debug complesso|piano dettagliato|verifica rigorosa)",
+    "fast_re": "(rapido|semplice|bozza|classifica|email breve)"
+  }
+}

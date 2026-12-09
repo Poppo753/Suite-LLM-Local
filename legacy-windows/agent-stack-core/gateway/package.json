@@ -1,0 +1,14 @@
+{
+  "name": "local-model-gateway",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node src/gateway.ts --config config/models.windows.json",
+    "check-config": "node src/gateway.ts --config config/models.windows.json --check-config",
+    "test": "node --test tests/gateway.test.mjs"
+  }
+}

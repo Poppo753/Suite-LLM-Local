@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { createWorkspacePolicy } from './workspace-policy.mjs';
+
+test('read roots are readable but never writable; protected paths and commands remain denied', t => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'agentstack-policy-'));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const writeRoot = path.join(base, 'write');
+  const readRoot = path.join(base, 'reference');
+  const outside = path.join(base, 'outside');
+  fs.mkdirSync(writeRoot); fs.mkdirSync(readRoot); fs.mkdirSync(outside);
+  const config = path.join(base, 'policy.json');
+  fs.writeFileSync(config, JSON.stringify({schema: 2, writeRoots: [writeRoot], readRoots: [readRoot], ragRoots: [writeRoot, readRoot], protectedNames: ['.qwen', '.git'], sensitiveNames: ['credentials'], allowCommands: false}));
+  const p = createWorkspacePolicy(config);
+  const writable = path.join(writeRoot, 'context.md');
+  const reference = path.join(readRoot, 'infra.json');
+  const secret = path.join(readRoot, '.env');
+  fs.writeFileSync(writable, 'work'); fs.writeFileSync(reference, 'read'); fs.writeFileSync(secret, 'secret');
+  const request = (kind, input, locations = []) => ({toolCall: {kind, rawInput: input, locations}});
+  assert.equal(p.isReadPathAllowed(writable), true);
+  assert.equal(p.isWritePathAllowed(writable), true);
+  assert.equal(p.isReadPathAllowed(reference), true);
+  assert.equal(p.isWritePathAllowed(reference), false);
+  assert.equal(p.isReadPathAllowed(secret), false);
+  assert.equal(p.assertRagRoot(readRoot), path.resolve(readRoot));
+  assert.equal(p.decidePermission(request('read', {file_path: reference}), writeRoot).outcome, 'allow_once');
+  assert.equal(p.decidePermission(request('edit', {file_path: reference}), writeRoot).outcome, 'reject_once');
+  assert.equal(p.decidePermission(request('move', {source: writable, destination: reference}), writeRoot).outcome, 'reject_once');
+  assert.equal(p.decidePermission(request('edit', {file_path: writable, command: 'echo denied'}), writeRoot).outcome, 'reject_once');
+  assert.equal(p.decidePermission(request('execute', {command: 'echo denied'}), writeRoot).outcome, 'reject_once');
+  assert.equal(p.isReadPathAllowed(path.join(outside, 'x.txt')), false);
+  fs.symlinkSync(outside, path.join(readRoot, 'linked'), process.platform === 'win32' ? 'junction' : 'dir');
+  assert.equal(p.isReadPathAllowed(path.join(readRoot, 'linked', 'x.txt')), false);
+});
